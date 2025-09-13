@@ -12,13 +12,29 @@ state([
     'answers' => [],
     'isCompleted' => false,
     'result' => '',
+    'usedQuestionIds' => [], // 使用済み質問IDを追跡
 ]);
 
 // コンポーネントマウント時の処理
 mount(function () {
-    $this->questions = Question::getRandomQuestions(5);
+    $this->initializeQuestions();
     $this->answers = array_fill(0, 5, null);
 });
+
+// 質問を初期化（重複なしで5問選択、5問目は固定）
+$initializeQuestions = function () {
+    // 1-4問目をランダムで選択（重複なし）
+    $randomQuestions = Question::getRandomQuestions(4, $this->usedQuestionIds);
+
+    // 5問目を固定質問で取得
+    $fixedQuestion = Question::getFixedQuestion('スパルタキャンプに参加して良かった');
+
+    // 質問を結合（5問目は固定）
+    $this->questions = $randomQuestions->push($fixedQuestion);
+
+    // 選択された質問のIDを記録（固定質問のIDも含める）
+    $this->usedQuestionIds = array_merge($this->usedQuestionIds, $this->questions->pluck('id')->toArray());
+};
 
 // 回答を記録
 $answerQuestion = function (bool $answer) {
@@ -52,7 +68,7 @@ $calculateResult = function () {
 
 // 診断をリセット
 $resetDiagnosis = function () {
-    $this->questions = Question::getRandomQuestions(5);
+    $this->initializeQuestions();
     $this->currentQuestionIndex = 0;
     $this->answers = array_fill(0, 5, null);
     $this->isCompleted = false;
