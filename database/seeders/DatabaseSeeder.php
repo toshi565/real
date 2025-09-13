@@ -19,5 +19,8 @@ class DatabaseSeeder extends Seeder
             'name' => 'Test User',
             'email' => 'test@example.com',
         ]);
+
+        // 質問データをシード
+        $this->call(QuestionSeeder::class);
     }
 }
