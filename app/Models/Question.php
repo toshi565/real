@@ -35,13 +35,13 @@ class Question extends Model
     }
 
     /**
-     * ランダムに質問を取得
+     * ランダムに質問を取得（重複なし）
      * 
      * @param int $count 取得する質問数
      * @param array $excludeIds 除外する質問IDの配列
      * @return \Illuminate\Database\Eloquent\Collection
      */
-    public static function getRandomQuestions(int $count = 5, array $excludeIds = [])
+    public static function getRandomQuestions(int $count = 10, array $excludeIds = [])
     {
         $query = self::active();
 
@@ -49,11 +49,66 @@ class Question extends Model
             $query->whereNotIn('id', $excludeIds);
         }
 
-        return $query->inRandomOrder()->limit($count)->get();
+        // 利用可能な質問数をチェック
+        $availableCount = $query->count();
+
+        // 要求数が利用可能数を超える場合は、利用可能数に調整
+        $actualCount = min($count, $availableCount);
+
+        // 重複を完全に防ぐため、distinct()を使用
+        return $query->distinct()->inRandomOrder()->limit($actualCount)->get();
     }
 
     /**
-     * 固定質問を取得（5問目用）
+     * 重複なしでランダムに質問を取得（より安全な方法）
+     * 
+     * @param int $count 取得する質問数
+     * @param array $excludeIds 除外する質問IDの配列
+     * @return \Illuminate\Database\Eloquent\Collection
+     */
+    public static function getUniqueRandomQuestions(int $count = 10, array $excludeIds = [])
+    {
+        $query = self::active();
+
+        if (!empty($excludeIds)) {
+            $query->whereNotIn('id', $excludeIds);
+        }
+
+        // 利用可能な質問数をチェック
+        $availableCount = $query->count();
+
+        // 要求数が利用可能数を超える場合は、利用可能数に調整
+        $actualCount = min($count, $availableCount);
+
+        // すべてのIDを取得してからランダムに選択（重複を完全に防ぐ）
+        $allIds = $query->pluck('id')->toArray();
+        $selectedIds = array_slice(array_values(array_unique($allIds)), 0, $actualCount);
+
+        // ランダムに並び替え
+        shuffle($selectedIds);
+
+        return self::whereIn('id', $selectedIds)->get();
+    }
+
+    /**
+     * 利用可能な質問数を取得
+     * 
+     * @param array $excludeIds 除外する質問IDの配列
+     * @return int
+     */
+    public static function getAvailableQuestionCount(array $excludeIds = []): int
+    {
+        $query = self::active();
+
+        if (!empty($excludeIds)) {
+            $query->whereNotIn('id', $excludeIds);
+        }
+
+        return $query->count();
+    }
+
+    /**
+     * 固定質問を取得（10問目用）
      * 
      * @param string $content 固定質問の内容
      * @return \App\Models\Question|null

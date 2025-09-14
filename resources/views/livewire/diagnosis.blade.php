@@ -18,29 +18,48 @@ state([
 // コンポーネントマウント時の処理
 mount(function () {
     $this->initializeQuestions();
-    $this->answers = array_fill(0, 5, null);
+    $this->answers = array_fill(0, 10, null);
 });
 
-// 質問を初期化（重複なしで5問選択、5問目は固定）
+// 質問を初期化（重複なしで10問選択、10問目は固定）
 $initializeQuestions = function () {
-    // 1-4問目をランダムで選択（重複なし）
-    $randomQuestions = Question::getRandomQuestions(4, $this->usedQuestionIds);
-
-    // 5問目を固定質問で取得
+    // 固定質問を先に取得
     $fixedQuestion = Question::getFixedQuestion('スパルタキャンプに参加して良かった');
 
-    // 質問を結合（5問目は固定）
-    $this->questions = $randomQuestions->push($fixedQuestion);
+    // 除外するIDリスト（固定質問のIDを含める）
+    $excludeIds = [];
+    if ($fixedQuestion) {
+        $excludeIds[] = $fixedQuestion->id;
+    }
 
-    // 選択された質問のIDを記録（固定質問のIDも含める）
-    $this->usedQuestionIds = array_merge($this->usedQuestionIds, $this->questions->pluck('id')->toArray());
+    // 1-9問目をランダムで選択（固定質問と重複しないように）
+    $randomQuestions = Question::getUniqueRandomQuestions(9, $excludeIds);
+
+    // 質問を結合（10問目は固定）
+    $this->questions = $randomQuestions;
+    if ($fixedQuestion) {
+        $this->questions = $this->questions->push($fixedQuestion);
+    }
+
+    // 選択された質問のIDを記録（この診断セッション用）
+    $this->usedQuestionIds = $this->questions->pluck('id')->toArray();
+
+    // デバッグ: 重複チェック
+    $uniqueIds = array_unique($this->usedQuestionIds);
+    if (count($this->usedQuestionIds) !== count($uniqueIds)) {
+        \Log::warning('質問に重複が検出されました', [
+            'total' => count($this->usedQuestionIds),
+            'unique' => count($uniqueIds),
+            'ids' => $this->usedQuestionIds,
+        ]);
+    }
 };
 
 // 回答を記録
 $answerQuestion = function (bool $answer) {
     $this->answers[$this->currentQuestionIndex] = $answer;
 
-    if ($this->currentQuestionIndex < 4) {
+    if ($this->currentQuestionIndex < count($this->questions) - 1) {
         $this->currentQuestionIndex++;
     } else {
         $this->completeDiagnosis();
@@ -56,21 +75,28 @@ $completeDiagnosis = function () {
 // 結果計算
 $calculateResult = function () {
     $yesCount = array_sum($this->answers);
+    $totalQuestions = count($this->questions);
+
+    // 質問数に応じて動的に判定基準を調整
+    $threshold1 = (int) ceil($totalQuestions * 0.8); // 80%以上
+    $threshold2 = (int) ceil($totalQuestions * 0.6); // 60%以上
+    $threshold3 = (int) ceil($totalQuestions * 0.4); // 40%以上
+    $threshold4 = (int) ceil($totalQuestions * 0.2); // 20%以上
 
     return match (true) {
-        $yesCount >= 4 => 'プロ級です！',
-        $yesCount >= 3 => '立派なプログラマーです',
-        $yesCount >= 2 => 'プログラマーの仲間入り',
-        $yesCount >= 1 => '入口に立ったね',
+        $yesCount >= $threshold1 => 'プロ級です！',
+        $yesCount >= $threshold2 => '立派なプログラマーです',
+        $yesCount >= $threshold3 => 'プログラマーの仲間入り',
+        $yesCount >= $threshold4 => '入口に立ったね',
         default => '一般人レベルです',
     };
 };
 
 // 診断をリセット
 $resetDiagnosis = function () {
-    $this->initializeQuestions();
+    $this->initializeQuestions(); // 新しい質問セットを生成
     $this->currentQuestionIndex = 0;
-    $this->answers = array_fill(0, 5, null);
+    $this->answers = array_fill(0, 10, null);
     $this->isCompleted = false;
     $this->result = '';
 };
@@ -89,12 +115,13 @@ $resetDiagnosis = function () {
                 <!-- 進捗バー -->
                 <div class="mb-8">
                     <div class="flex justify-between text-sm text-gray-600 mb-2">
-                        <span>質問 {{ $currentQuestionIndex + 1 }} / 5</span>
-                        <span>{{ round((($currentQuestionIndex + 1) / 5) * 100) }}%</span>
+                        <span>質問 {{ $currentQuestionIndex + 1 }} / {{ count($questions) }}</span>
+                        <span>{{ count($questions) > 0 ? round((($currentQuestionIndex + 1) / count($questions)) * 100) : 0 }}%</span>
                     </div>
                     <div class="w-full bg-gray-200 rounded-full h-3">
                         <div class="bg-gradient-to-r from-blue-500 to-purple-600 h-3 rounded-full transition-all duration-500"
-                            style="width: {{ (($currentQuestionIndex + 1) / 5) * 100 }}%"></div>
+                            style="width: {{ count($questions) > 0 ? (($currentQuestionIndex + 1) / count($questions)) * 100 : 0 }}%">
+                        </div>
                     </div>
                 </div>
 
@@ -144,7 +171,7 @@ $resetDiagnosis = function () {
                     </div>
                     <h2 class="text-3xl font-bold text-gray-800 mb-4">{{ $result }}</h2>
                     <p class="text-gray-600 text-lg">
-                        YES: {{ array_sum($answers) }}問 / NO: {{ 5 - array_sum($answers) }}問
+                        YES: {{ array_sum($answers) }}問 / NO: {{ count($questions) - array_sum($answers) }}問
                     </p>
                 </div>
 

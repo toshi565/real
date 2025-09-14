@@ -44,6 +44,9 @@ $editQuestion = function (Question $question) {
     $this->editingQuestion = $question;
     $this->newQuestion = $question->content;
     $this->showCreateForm = true;
+
+    // 編集フォームにスクロール
+    $this->dispatch('scroll-to-form');
 };
 
 // 質問を更新
@@ -104,7 +107,7 @@ $cancelForm = function () {
 
         <!-- 新規作成・編集フォーム -->
         @if ($showCreateForm)
-            <div class="bg-white rounded-3xl shadow-2xl p-8 mb-6">
+            <div id="question-form" class="bg-white rounded-3xl shadow-2xl p-8 mb-6">
                 <h2 class="text-2xl font-bold text-gray-800 mb-6">
                     {{ $editingQuestion ? '質問を編集' : '新しい質問を追加' }}
                 </h2>
@@ -122,7 +125,8 @@ $cancelForm = function () {
 
                     <div class="flex gap-4">
                         <button wire:click="{{ $editingQuestion ? 'updateQuestion' : 'createQuestion' }}"
-                            class="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-bold py-3 px-6 rounded-2xl transition-all duration-300 transform hover:scale-105 shadow-lg">
+                            class="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-bold py-3 px-6 rounded-2xl transition-all duration-300 transform hover:scale-105 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                            @if (empty($newQuestion)) disabled @endif>
                             <span class="text-xl mr-2">💾</span>
                             {{ $editingQuestion ? '更新' : '作成' }}
                         </button>
@@ -160,16 +164,19 @@ $cancelForm = function () {
 
                                 <div class="flex gap-2 ml-4">
                                     <button wire:click="editQuestion({{ $question->id }})"
-                                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-md">
+                                        class="bg-blue-500 hover:bg-blue-600 text-white px-4 py-2 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-md"
+                                        title="質問を編集">
                                         <span class="text-lg">✏️</span>
                                     </button>
                                     <button wire:click="toggleQuestionStatus({{ $question->id }})"
-                                        class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-md">
+                                        class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-md"
+                                        title="{{ $question->is_active ? '非アクティブにする' : 'アクティブにする' }}">
                                         <span class="text-lg">{{ $question->is_active ? '⏸️' : '▶️' }}</span>
                                     </button>
                                     <button wire:click="deleteQuestion({{ $question->id }})"
                                         wire:confirm="この質問を削除しますか？"
-                                        class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-md">
+                                        class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-xl transition-all duration-300 transform hover:scale-105 shadow-md"
+                                        title="質問を削除">
                                         <span class="text-lg">🗑️</span>
                                     </button>
                                 </div>
@@ -187,3 +194,20 @@ $cancelForm = function () {
         </div>
     </div>
 </div>
+
+<script>
+    // フォームにスクロールする機能
+    document.addEventListener('livewire:init', () => {
+        Livewire.on('scroll-to-form', () => {
+            setTimeout(() => {
+                const formElement = document.getElementById('question-form');
+                if (formElement) {
+                    formElement.scrollIntoView({
+                        behavior: 'smooth',
+                        block: 'start'
+                    });
+                }
+            }, 100);
+        });
+    });
+</script>
